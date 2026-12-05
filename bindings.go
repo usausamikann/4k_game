@@ -11,13 +11,7 @@ import (
 func defaultBindings() [chart.LaneCount]ebiten.Key {
 	return [chart.LaneCount]ebiten.Key{ebiten.KeyD, ebiten.KeyF, ebiten.KeyJ, ebiten.KeyK}
 }
-func parseBindings(text string) ([chart.LaneCount]ebiten.Key, error) {
-	var keys [chart.LaneCount]ebiten.Key
-	names := strings.Split(strings.ToUpper(text), ",")
-	if len(names) != chart.LaneCount {
-		return keys, fmt.Errorf("keys must contain four distinct supported keys (A-Z, ;, ])")
-	}
-	available := map[string]ebiten.Key{
+var bindingNames = map[string]ebiten.Key{
 		"A": ebiten.KeyA,
 		"B": ebiten.KeyB,
 		"C": ebiten.KeyC,
@@ -44,16 +38,41 @@ func parseBindings(text string) ([chart.LaneCount]ebiten.Key, error) {
 		"X": ebiten.KeyX,
 		"Y": ebiten.KeyY,
 		"Z": ebiten.KeyZ,
+	";": ebiten.KeySemicolon,
+	"SEMICOLON": ebiten.KeySemicolon,
+	"]": ebiten.KeyBracketRight,
+	"BRACKETRIGHT": ebiten.KeyBracketRight,
+	"'": ebiten.KeyQuote,
+	"QUOTE": ebiten.KeyQuote,
+}
+
+// Canonical names identify Ebitengine physical keys, not typed Unicode.
+func bindingName(key ebiten.Key) (string, bool) {
+	switch key {
+	case ebiten.KeySemicolon:
+		return ";", true
+	case ebiten.KeyBracketRight:
+		return "]", true
+	case ebiten.KeyQuote:
+		return "Quote", true
 	}
-	// Punctuation is supported alongside the existing A-Z bindings.
-	// The symbolic aliases avoid confusing key names in command-line flags.
-	available[";"] = ebiten.KeySemicolon
-	available["SEMICOLON"] = ebiten.KeySemicolon
-	available["]"] = ebiten.KeyBracketRight
-	available["BRACKETRIGHT"] = ebiten.KeyBracketRight
+	for name, k := range bindingNames {
+		if k == key {
+			return name, true
+		}
+	}
+	return "", false
+}
+
+func parseBindings(text string) ([chart.LaneCount]ebiten.Key, error) {
+	var keys [chart.LaneCount]ebiten.Key
+	names := strings.Split(strings.ToUpper(text), ",")
+	if len(names) != chart.LaneCount {
+		return keys, fmt.Errorf("keys must contain four distinct supported physical keys (A-Z, ;, ], Quote)")
+	}
 	used := map[ebiten.Key]bool{}
 	for lane, name := range names {
-		key, ok := available[strings.TrimSpace(name)]
+		key, ok := bindingNames[strings.TrimSpace(name)]
 		if !ok || used[key] {
 			return keys, fmt.Errorf("invalid or duplicate lane key %q", name)
 		}

@@ -771,3 +771,25 @@ timeline phase and verify that audio and visuals resume from the same point.
   このプロジェクトはGo/Ebitengine製でReactは使用しておらず、あくまで
   **見た目・デザインの参考資料**として挙げている。
   レトロ化自体も仮案であり、具体的なデザインは後で比較・検討する。
+
+
+## Pause画面でのキー設定
+
+EscでPauseに入り、Change Keysをクリックして左から順に4個の物理キーを押す。
+文字入力欄やEnter、Applyは不要。4個目で確定し、Pauseは維持する。
+設定中はEscまたはCancelで破棄、Backspaceで1レーン戻る。重複・非対応キー・
+同じUpdateの複数の押下は拒否する。開始時に保持していたキーは一度離すまで
+受け付けず、フォーカス喪失時は未確定編集を破棄する。Reset to DFJKは既定値へ戻す。
+プレイ判定・音声は設定中停止したまま。
+
+入力はEbitengineの物理キーID（US配列基準）で扱う。対応はA-Z、Semicolon、
+BracketRight、Quote。JISの刻印と表示名は異なる場合があり、Windows実機で
+特に「:」の位置を確認する必要がある。CLIではQuoteまたは'を指定可能。
+Shift等の修飾キーやEsc、Backspaceはレーンに割り当てない。
+
+設定はOSのユーザー設定ディレクトリ（Windowsは%AppData%、Linuxは
+$XDG_CONFIG_HOMEまたは~/.config）の4k_game/config.jsonに保存する。
+優先順位は明示的な-keys、保存済み設定、DFJKの順。CLI指定だけでは保存しない。
+UIで確定またはResetした場合のみ保存する。保存失敗時は現在の起動中のみ反映し、
+画面とログで通知する。不正な設定ファイルは警告の上で既定値を使う。
+未マージのRaw Input実験(#22)は対象外。統合時に動的レーン割り当てを再検討する。
