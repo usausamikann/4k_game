@@ -12,69 +12,90 @@ func defaultBindings() [chart.LaneCount]ebiten.Key {
 	return [chart.LaneCount]ebiten.Key{ebiten.KeyD, ebiten.KeyF, ebiten.KeyJ, ebiten.KeyK}
 }
 
-var bindingNames = map[string]ebiten.Key{
-	"A":            ebiten.KeyA,
-	"B":            ebiten.KeyB,
-	"C":            ebiten.KeyC,
-	"D":            ebiten.KeyD,
-	"E":            ebiten.KeyE,
-	"F":            ebiten.KeyF,
-	"G":            ebiten.KeyG,
-	"H":            ebiten.KeyH,
-	"I":            ebiten.KeyI,
-	"J":            ebiten.KeyJ,
-	"K":            ebiten.KeyK,
-	"L":            ebiten.KeyL,
-	"M":            ebiten.KeyM,
-	"N":            ebiten.KeyN,
-	"O":            ebiten.KeyO,
-	"P":            ebiten.KeyP,
-	"Q":            ebiten.KeyQ,
-	"R":            ebiten.KeyR,
-	"S":            ebiten.KeyS,
-	"T":            ebiten.KeyT,
-	"U":            ebiten.KeyU,
-	"V":            ebiten.KeyV,
-	"W":            ebiten.KeyW,
-	"X":            ebiten.KeyX,
-	"Y":            ebiten.KeyY,
-	"Z":            ebiten.KeyZ,
-	";":            ebiten.KeySemicolon,
-	"SEMICOLON":    ebiten.KeySemicolon,
-	"]":            ebiten.KeyBracketRight,
-	"BRACKETRIGHT": ebiten.KeyBracketRight,
-	"'":            ebiten.KeyQuote,
-	"QUOTE":        ebiten.KeyQuote,
-}
-
-// Canonical names identify Ebitengine physical keys, not typed Unicode.
+// Accept every named Ebitengine key except controls reserved for editing or
+// OS shortcuts. Do not guess the physical key from the character it types.
 func bindingName(key ebiten.Key) (string, bool) {
 	switch key {
+	case ebiten.KeyEscape, ebiten.KeyBackspace,
+		ebiten.KeyAlt, ebiten.KeyAltLeft, ebiten.KeyAltRight,
+		ebiten.KeyControl, ebiten.KeyControlLeft, ebiten.KeyControlRight,
+		ebiten.KeyShift, ebiten.KeyShiftLeft, ebiten.KeyShiftRight,
+		ebiten.KeyMeta, ebiten.KeyMetaLeft, ebiten.KeyMetaRight,
+		ebiten.KeyCapsLock, ebiten.KeyNumLock, ebiten.KeyScrollLock,
+		ebiten.KeyContextMenu, ebiten.KeyPrintScreen:
+		return "", false
+	}
+	name := key.String()
+	return name, name != ""
+}
+
+// Preserve existing CLI and config aliases. Comma must use its canonical
+// name because the CLI uses commas as separators. A literal colon is not
+// an alias: it could refer to different physical keys on different layouts.
+var bindingAliases = map[string]ebiten.Key{
+	";": ebiten.KeySemicolon,
+	"]": ebiten.KeyBracketRight,
+	"[": ebiten.KeyBracketLeft,
+	"'": ebiten.KeyQuote,
+	"-": ebiten.KeyMinus,
+	"=": ebiten.KeyEqual,
+	".": ebiten.KeyPeriod,
+	"/": ebiten.KeySlash,
+	"\\": ebiten.KeyBackslash,
+	"`": ebiten.KeyBackquote,
+}
+
+func bindingDisplayName(key ebiten.Key) string {
+	switch key {
 	case ebiten.KeySemicolon:
-		return ";", true
+		return ";"
 	case ebiten.KeyBracketRight:
-		return "]", true
-	case ebiten.KeyQuote:
-		return "Quote", true
+		return "]"
+	case ebiten.KeyBracketLeft:
+		return "["
+	case ebiten.KeyComma:
+		return ","
+	case ebiten.KeyPeriod:
+		return "."
+	case ebiten.KeyMinus:
+		return "-"
+	case ebiten.KeyEqual:
+		return "="
+	case ebiten.KeySlash:
+		return "/"
+	case ebiten.KeyBackslash:
+		return "\\"
+	case ebiten.KeyBackquote:
+		return "`"
+	case ebiten.KeyIntlBackslash:
+		return "IntlSlash"
 	}
-	for name, k := range bindingNames {
-		if k == key {
-			return name, true
-		}
+	name := key.String()
+	if strings.HasPrefix(name, "Digit") {
+		return strings.TrimPrefix(name, "Digit")
 	}
-	return "", false
+	if strings.HasPrefix(name, "Numpad") {
+		return "KP" + strings.TrimPrefix(name, "Numpad")
+	}
+	return name
 }
 
 func parseBindings(text string) ([chart.LaneCount]ebiten.Key, error) {
 	var keys [chart.LaneCount]ebiten.Key
-	names := strings.Split(strings.ToUpper(text), ",")
+	names := strings.Split(text, ",")
 	if len(names) != chart.LaneCount {
-		return keys, fmt.Errorf("keys must contain four distinct supported physical keys (A-Z, ;, ], Quote)")
+		return keys, fmt.Errorf("keys must contain four distinct supported physical key names")
 	}
 	used := map[ebiten.Key]bool{}
 	for lane, name := range names {
-		key, ok := bindingNames[strings.TrimSpace(name)]
-		if !ok || used[key] {
+		name = strings.TrimSpace(name)
+		key, alias := bindingAliases[name]
+		if !alias {
+			if err := key.UnmarshalText([]byte(name)); err != nil {
+				return keys, fmt.Errorf("invalid lane key %q", name)
+			}
+		}
+		if _, ok := bindingName(key); !ok || used[key] {
 			return keys, fmt.Errorf("invalid or duplicate lane key %q", name)
 		}
 		keys[lane] = key

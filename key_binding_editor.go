@@ -1,6 +1,9 @@
 package main
 
 import (
+	"fmt"
+	"log"
+
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/usausamikann/4k_game/internal/chart"
 )
@@ -45,6 +48,7 @@ func (e *keyBindingEditor) capture(edges []ebiten.Key, held bool) bool {
 		return false
 	}
 	key := edges[0]
+	log.Printf("key binding capture: name=%q id=%d", key.String(), int(key))
 	if key == ebiten.KeyBackspace {
 		if e.nextLane > 0 {
 			e.nextLane--
@@ -53,12 +57,12 @@ func (e *keyBindingEditor) capture(edges []ebiten.Key, held bool) bool {
 		return false
 	}
 	if _, ok := bindingName(key); !ok {
-		e.message = "Unsupported key"
+		e.message = fmt.Sprintf("Unsupported key: %s (%d)", key.String(), int(key))
 		return false
 	}
 	for _, used := range e.candidate[:e.nextLane] {
 		if used == key {
-			e.message = "Key already assigned"
+			e.message = fmt.Sprintf("Key already assigned: %s", key.String())
 			return false
 		}
 	}

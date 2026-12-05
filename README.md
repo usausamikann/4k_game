@@ -782,10 +782,13 @@ EscでPauseに入り、Change Keysをクリックして左から順に4個の物
 受け付けず、フォーカス喪失時は未確定編集を破棄する。Reset to DFJKは既定値へ戻す。
 プレイ判定・音声は設定中停止したまま。
 
-入力はEbitengineの物理キーID（US配列基準）で扱う。対応はA-Z、Semicolon、
-BracketRight、Quote。JISの刻印と表示名は異なる場合があり、Windows実機で
-特に「:」の位置を確認する必要がある。CLIではQuoteまたは'を指定可能。
-Shift等の修飾キーやEsc、Backspaceはレーンに割り当てない。
+入力はEbitengineの物理キーID（US配列基準）で扱う。文字・数字・記号・
+テンキーなど、名前を持つキーを原則受け付ける。Esc、Backspace、修飾キー、
+ロックキー、ContextMenu、PrintScreenは除外する。JISの刻印と表示名は
+異なる場合がある。設定時に検出したキー名とIDをログに出力し、拒否時も
+名前とIDを表示する。CLI/保存設定はEbitengineのキー名（例: Equal, Quote,
+Comma）を使用でき、従来の記号別名も維持する。文字の「:」を特定のIDに
+決め打ちしない。
 
 設定はOSのユーザー設定ディレクトリ（Windowsは%AppData%、Linuxは
 $XDG_CONFIG_HOMEまたは~/.config）の4k_game/config.jsonに保存する。

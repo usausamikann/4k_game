@@ -86,11 +86,11 @@ func (g *game) drawPause(screen *ebiten.Image) {
 		bx := x + lane*91
 		active := g.keyEditor.active && lane == g.keyEditor.nextLane
 		key := g.keys[lane]
-		name, _ := bindingName(key)
+		name := bindingDisplayName(key)
 		if g.keyEditor.active {
 			name = "-"
 			if lane < g.keyEditor.nextLane {
-				name, _ = bindingName(g.keyEditor.candidate[lane])
+				name = bindingDisplayName(g.keyEditor.candidate[lane])
 			}
 		}
 		fill := color.RGBA{R: 27, G: 34, B: 46, A: 255}

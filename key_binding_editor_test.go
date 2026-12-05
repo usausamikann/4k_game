@@ -32,7 +32,7 @@ func TestKeyEditorSequence(t *testing.T) {
 	if e.nextLane != 1 {
 		t.Fatal("backspace did not go back")
 	}
-	e.capture([]ebiten.Key{ebiten.KeySpace}, true)
+	e.capture([]ebiten.Key{ebiten.KeyShiftLeft}, true)
 	if e.nextLane != 1 {
 		t.Fatal("unsupported key accepted")
 	}
@@ -90,5 +90,43 @@ func TestSavedBindings(t *testing.T) {
 	}
 	if _, err := startupBindings(path, false, ""); err == nil {
 		t.Fatal("invalid saved duplicate accepted")
+	}
+}
+
+
+func TestExpandedPhysicalBindings(t *testing.T) {
+	want := [4]ebiten.Key{ebiten.KeyA, ebiten.KeyD, ebiten.KeySemicolon, ebiten.KeyEqual}
+	var e keyBindingEditor
+	e.begin(false)
+	for i, key := range want {
+		if complete := e.capture([]ebiten.Key{key}, true); complete != (i == 3) {
+			t.Fatal("unexpected capture completion", key)
+		}
+	}
+	if e.candidate != want {
+		t.Fatal("wrong candidate")
+	}
+	path := filepath.Join(t.TempDir(), "config.json")
+	if err := saveBindings(path, want); err != nil {
+		t.Fatal(err)
+	}
+	got, err := startupBindings(path, false, "")
+	if err != nil || got != want {
+		t.Fatal("expanded bindings round trip", got, err)
+	}
+	for key := ebiten.Key(0); key <= ebiten.KeyMax; key++ {
+		name, ok := bindingName(key)
+		if !ok {
+			continue
+		}
+		var restored ebiten.Key
+		if err := restored.UnmarshalText([]byte(name)); err != nil || restored != key {
+			t.Fatalf("physical key %v failed canonical name round trip: %v", key, err)
+		}
+	}
+	for _, text := range []string{"A,D,;,Escape", "A,D,;,Backspace", "A,D,;,ShiftLeft", "A,D,=,Equal"} {
+		if _, err := parseBindings(text); err == nil {
+			t.Fatalf("reserved or duplicate binding accepted: %s", text)
+		}
 	}
 }

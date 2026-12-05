@@ -253,7 +253,7 @@ func main() {
 	offsetA := flag.Float64("offset-a", 0, "visual and judgement offset in milliseconds")
 	offsetB := flag.Float64("offset-b", 0, "judgement-only offset in milliseconds")
 	suddenText := flag.String("sudden", "0.0", "upper lane cover: 0.0..40.0, step 0.1")
-	keysText := flag.String("keys", "D,F,J,K", "four distinct physical keys in lane order (A-Z, ;, ], Quote)")
+	keysText := flag.String("keys", "D,F,J,K", "four distinct physical key names in lane order (e.g. A,D,Semicolon,Quote)")
 	tps := flag.Int("tps", inputdebug.DefaultTPS, "update target: 60, 120, or 240")
 	debugInput := flag.Bool("debug-input", false, "show TPS/FPS and input judgement diagnostics")
 	sound := flag.String("metronome-sound", metronome.DefaultSound, "metronome: switch8, switch19, switch29, glass_002, pluck_001")
