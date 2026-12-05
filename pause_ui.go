@@ -74,20 +74,6 @@ func drawPauseButton(screen *ebiten.Image, r image.Rectangle, label string, enab
 	ebitenutil.DebugPrintAt(screen, label, r.Min.X+9, r.Min.Y+8)
 }
 
-// During capture, completed lanes remain subtly illuminated. Derive the
-// color from nextLane so Backspace also restores the correct appearance.
-func bindingLaneFill(editing bool, nextLane, lane int) color.RGBA {
-	if editing {
-		switch {
-		case lane == nextLane:
-			return color.RGBA{R: 65, G: 76, B: 94, A: 255}
-		case lane < nextLane:
-			return color.RGBA{R: 57, G: 67, B: 81, A: 255}
-		}
-	}
-	return color.RGBA{R: 27, G: 34, B: 46, A: 255}
-}
-
 func (g *game) drawPause(screen *ebiten.Image) {
 	vector.FillRect(screen, 0, 0, screenWidth, screenHeight, color.NRGBA{R: 8, G: 10, B: 14, A: 170}, false)
 	vector.FillRect(screen, pausePanelX, pausePanelY, pausePanelWidth, pausePanelHeight, color.RGBA{R: 43, G: 48, B: 62, A: 255}, false)
@@ -107,7 +93,10 @@ func (g *game) drawPause(screen *ebiten.Image) {
 				name = bindingDisplayName(g.keyEditor.candidate[lane])
 			}
 		}
-		fill := bindingLaneFill(g.keyEditor.active, g.keyEditor.nextLane, lane)
+		fill := color.RGBA{R: 27, G: 34, B: 46, A: 255}
+		if active {
+			fill = color.RGBA{R: 65, G: 76, B: 94, A: 255}
+		}
 		vector.FillRect(screen, float32(bx), float32(y+89), 83, 43, fill, false)
 		stroke := float32(1)
 		if active {
