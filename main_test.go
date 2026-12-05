@@ -4,6 +4,7 @@ package main
 
 import (
 	"fmt"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -366,4 +367,57 @@ func TestFocusLossEntersPersistentPause(t *testing.T) {
 	if g.pause.active || g.session.Now != at || player.plays != 2 {
 		t.Fatal("fresh Escape did not resume")
 	}
+}
+
+
+func TestKeyEditPreservesPauseAndHeldInput(t *testing.T) {
+	g, err := newGame("patterns/sample.json", 120, 600, play.Offsets{}, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	g.configPath = filepath.Join(t.TempDir(), "config.json")
+	start := time.Now()
+	step := func(ms int, focus, esc bool, down [4]bool) {
+		t.Helper()
+		if err := g.updateWithPauseAt(start.Add(time.Duration(ms)*time.Millisecond), focus, down, esc); err != nil {
+			t.Fatal(err)
+		}
+	}
+	step(0, true, false, [4]bool{})
+	step(100, true, true, [4]bool{})
+	step(101, true, false, [4]bool{})
+	at, stats := g.session.Now, g.session.Statistics()
+
+	g.keyEditor.begin(false)
+	g.keyEditor.capture([]ebiten.Key{ebiten.KeyS}, true)
+	step(200, true, true, [4]bool{true})
+	if g.keyEditor.active || !g.pause.active || g.keys != defaultBindings() {
+		t.Fatal("Escape should cancel editing without resuming or changing keys")
+	}
+	step(201, true, true, [4]bool{})
+	step(202, true, false, [4]bool{})
+	g.keyEditor.begin(false)
+	g.keyEditor.capture([]ebiten.Key{ebiten.KeyS}, true)
+	step(300, false, false, [4]bool{})
+	step(301, true, false, [4]bool{})
+	if g.keyEditor.active || !g.pause.active || g.keys != defaultBindings() {
+		t.Fatal("focus loss should cancel editing and preserve pause")
+	}
+
+	g.keyEditor.begin(false)
+	for _, key := range []ebiten.Key{ebiten.KeyS, ebiten.KeyF, ebiten.KeyJ, ebiten.KeyL} {
+		if g.keyEditor.capture([]ebiten.Key{key}, true) {
+			g.applyBindings(g.keyEditor.candidate)
+		}
+	}
+	want := [4]ebiten.Key{ebiten.KeyS, ebiten.KeyF, ebiten.KeyJ, ebiten.KeyL}
+	step(400, true, false, [4]bool{false, false, false, true})
+	if g.keys != want || !g.pause.active || g.session.Now != at || g.session.Statistics() != stats {
+		t.Fatal("editing affected paused gameplay")
+	}
+	step(401, true, true, [4]bool{false, false, false, true})
+	if g.pause.active || g.session.Now != at || g.session.Statistics() != stats {
+		t.Fatal("held newly assigned key must not trigger on resume")
+	}
+	step(402, true, false, [4]bool{})
 }
