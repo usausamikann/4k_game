@@ -60,6 +60,9 @@ type game struct {
 	session     *play.Session
 	scroll      play.Scroll
 	keys        [chart.LaneCount]ebiten.Key
+	keyEditor   keyBindingEditor
+	configPath  string
+	keyMessage  string
 	sudden      play.Sudden
 	pause       pauseState
 	hud         string
@@ -92,11 +95,17 @@ func newGame(path string, bpm, speed float64, offsets play.Offsets, sudden play.
 	return &game{session: session, scroll: scroll, sudden: sudden, keys: defaultBindings()}, nil
 }
 func (g *game) Update() error {
+	wall := time.Now()
+	focused := ebiten.IsFocused()
+	escapeDown := ebiten.IsKeyPressed(ebiten.KeyEscape)
+	if focused && g.pause.active && !escapeDown {
+		g.updatePauseControls()
+	}
 	var down [chart.LaneCount]bool
 	for lane, key := range g.keys {
 		down[lane] = ebiten.IsKeyPressed(key)
 	}
-	return g.updateWithPauseAt(time.Now(), ebiten.IsFocused(), down, ebiten.IsKeyPressed(ebiten.KeyEscape))
+	return g.updateWithPauseAt(wall, focused, down, escapeDown)
 }
 
 // updateAt preserves the existing deterministic test entry point without
@@ -106,6 +115,17 @@ func (g *game) updateAt(wall time.Time, focused bool, down [chart.LaneCount]bool
 }
 
 func (g *game) updateWithPauseAt(wall time.Time, focused bool, down [chart.LaneCount]bool, escapeDown bool) error {
+	if g.keyEditor.active {
+		if !focused {
+			g.keyEditor.cancel()
+			g.keyMessage = "Key change cancelled"
+		} else if escapeDown && !g.pause.escapeWasDown && !g.pause.escapeBlocked {
+			g.keyEditor.cancel()
+			g.keyMessage = "Key change cancelled"
+			// Consume this Escape edge; only a new press may resume play.
+			g.pause.escapeWasDown = true
+		}
+	}
 	g.pause.Update(focused, escapeDown)
 	playing := focused && !g.pause.active
 	if g.debugAudio && g.metronome != nil {
@@ -224,25 +244,6 @@ func drawNote(screen *ebiten.Image, x, y float32, lane int, state judge.State) {
 	vector.FillRect(screen, coreX, coreY, noteCoreWidth, noteCoreHeight, visual.core, false)
 }
 
-const (
-	pausePanelWidth  = 420
-	pausePanelHeight = 280
-	pausePanelX      = (screenWidth - pausePanelWidth) / 2
-	pausePanelY      = (screenHeight - pausePanelHeight) / 2
-)
-
-// This first Pause screen is deliberately read-only. Exit/Retry and interactive
-// settings are reserved for follow-up Step 6 changes.
-func (g *game) drawPause(screen *ebiten.Image) {
-	vector.FillRect(screen, 0, 0, screenWidth, screenHeight, color.NRGBA{R: 8, G: 10, B: 14, A: 170}, false)
-	vector.FillRect(screen, pausePanelX, pausePanelY, pausePanelWidth, pausePanelHeight, color.RGBA{R: 43, G: 48, B: 62, A: 255}, false)
-	vector.StrokeRect(screen, pausePanelX, pausePanelY, pausePanelWidth, pausePanelHeight, 1, color.RGBA{R: 130, G: 138, B: 154, A: 255}, false)
-	ebitenutil.DebugPrintAt(screen, fmt.Sprintf(
-		"PAUSE\n\nSpeed: %g\nSUDDEN+: %.1f\n\nExit (not available)\nRetry (not available)\n\nEsc: Resume",
-		g.scroll.Speed, float64(g.sudden)/10,
-	), pausePanelX+32, pausePanelY+24)
-}
-
 func (*game) Layout(_, _ int) (int, int) { return screenWidth, screenHeight }
 
 func main() {
@@ -252,7 +253,7 @@ func main() {
 	offsetA := flag.Float64("offset-a", 0, "visual and judgement offset in milliseconds")
 	offsetB := flag.Float64("offset-b", 0, "judgement-only offset in milliseconds")
 	suddenText := flag.String("sudden", "0.0", "upper lane cover: 0.0..40.0, step 0.1")
-	keysText := flag.String("keys", "D,F,J,K", "four distinct letter keys in lane order")
+	keysText := flag.String("keys", "D,F,J,K", "four distinct physical key names in lane order (e.g. A,D,Semicolon,Quote)")
 	tps := flag.Int("tps", inputdebug.DefaultTPS, "update target: 60, 120, or 240")
 	debugInput := flag.Bool("debug-input", false, "show TPS/FPS and input judgement diagnostics")
 	sound := flag.String("metronome-sound", metronome.DefaultSound, "metronome: switch8, switch19, switch29, glass_002, pluck_001")
@@ -282,15 +283,30 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	keys, err := parseBindings(*keysText)
+	configPath, configErr := defaultConfigPath()
+	if configErr != nil {
+		log.Printf("key settings persistence unavailable: %v", configErr)
+	}
+	explicitKeys := false
+	flag.Visit(func(f *flag.Flag) {
+		if f.Name == "keys" {
+			explicitKeys = true
+		}
+	})
+	keys, err := startupBindings(configPath, explicitKeys, *keysText)
 	if err != nil {
-		log.Fatal(err)
+		if explicitKeys {
+			log.Fatal(err)
+		}
+		log.Printf("ignoring saved key settings: %v", err)
+		keys = defaultBindings()
 	}
 	g, err := newGame(*pattern, *bpm, *speed, play.Offsets{A: a, B: b}, sudden)
 	if err != nil {
 		log.Fatal(err)
 	}
 	g.keys = keys
+	g.configPath = configPath
 	if err := g.enableAudio(*sound, *bpm, audioSettings); err != nil {
 		log.Fatal(err)
 	}
